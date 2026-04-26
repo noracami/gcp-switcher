@@ -5,10 +5,13 @@ import Combine
 final class AppState: ObservableObject {
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var profileLoadError: Error?
+    @Published private(set) var switchError: SwitchError?
+    @Published private(set) var isSwitching: Bool = false
 
     let currentContext: CurrentContext
     let profileStore: ProfileStore
 
+    private let orchestrator: SwitchOrchestrator
     private var cancellables = Set<AnyCancellable>()
 
     init() {
@@ -18,6 +21,12 @@ final class AppState: ObservableObject {
         let kubectl = KubectlService(runner: runner, pathResolver: pathResolver)
         self.profileStore = ProfileStore()
         self.currentContext = CurrentContext(gcloud: gcloud, kubectl: kubectl)
+        self.orchestrator = SwitchOrchestrator(
+            runner: runner,
+            pathResolver: pathResolver,
+            gcloud: gcloud,
+            kubectl: kubectl
+        )
 
         currentContext.objectWillChange
             .sink { [weak self] _ in
@@ -43,5 +52,27 @@ final class AppState: ObservableObject {
             profileLoadError = error
             currentContext.setProfiles([])
         }
+    }
+
+    func performSwitch(to profile: Profile) async {
+        guard !isSwitching else { return }
+        isSwitching = true
+        switchError = nil
+        defer {
+            isSwitching = false
+            currentContext.refresh()
+        }
+
+        do {
+            try await orchestrator.performSwitch(to: profile)
+        } catch let error as SwitchError {
+            switchError = error
+        } catch {
+            switchError = .preflightCheckFailed(underlying: error)
+        }
+    }
+
+    func dismissSwitchError() {
+        switchError = nil
     }
 }

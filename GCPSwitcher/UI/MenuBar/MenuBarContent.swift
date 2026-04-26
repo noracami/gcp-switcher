@@ -14,6 +14,13 @@ struct MenuBarContent: View {
                     .lineLimit(3)
             }
 
+            if let switchError = state.switchError {
+                Text(switchErrorMessage(for: switchError))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .lineLimit(3)
+            }
+
             if !state.profiles.isEmpty {
                 Divider()
                 profileListSection
@@ -77,7 +84,7 @@ struct MenuBarContent: View {
 
         ForEach(state.profiles) { profile in
             Button {
-                // wired in step 7 (SwitchOrchestrator)
+                Task { await state.performSwitch(to: profile) }
             } label: {
                 HStack {
                     Text("\(profile.emoji) \(profile.name)")
@@ -91,6 +98,7 @@ struct MenuBarContent: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(state.isSwitching)
         }
     }
 
@@ -106,5 +114,21 @@ struct MenuBarContent: View {
             }
         }
         return error.localizedDescription
+    }
+
+    private func switchErrorMessage(for error: SwitchError) -> String {
+        switch error {
+        case .binaryNotFound(let name):
+            return "\(name) not found on PATH"
+        case .gcloudConfigurationNotFound(let name, _):
+            return "gcloud configuration '\(name)' not found"
+        case .kubeContextNotFound(let name, _):
+            return "kube context '\(name)' not found"
+        case .preflightCheckFailed:
+            return "Preflight check failed"
+        case .applyFailed(let step, _, let stderr):
+            let firstLine = stderr.split(separator: "\n").first.map(String.init) ?? "?"
+            return "\(step.description): \(firstLine)"
+        }
     }
 }
