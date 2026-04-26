@@ -10,6 +10,8 @@ final class AppState: ObservableObject {
 
     let currentContext: CurrentContext
     let profileStore: ProfileStore
+    let gcloud: GcloudService
+    let kubectl: KubectlService
 
     private let orchestrator: SwitchOrchestrator
     private var cancellables = Set<AnyCancellable>()
@@ -19,6 +21,8 @@ final class AppState: ObservableObject {
         let pathResolver = PathResolver(runner: runner)
         let gcloud = GcloudService(runner: runner, pathResolver: pathResolver)
         let kubectl = KubectlService(runner: runner, pathResolver: pathResolver)
+        self.gcloud = gcloud
+        self.kubectl = kubectl
         self.profileStore = ProfileStore()
         self.currentContext = CurrentContext(gcloud: gcloud, kubectl: kubectl)
         self.orchestrator = SwitchOrchestrator(
@@ -74,5 +78,11 @@ final class AppState: ObservableObject {
 
     func dismissSwitchError() {
         switchError = nil
+    }
+
+    func saveProfiles(_ profiles: [Profile]) throws {
+        try profileStore.save(profiles)
+        self.profiles = profiles
+        currentContext.setProfiles(profiles)
     }
 }

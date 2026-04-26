@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MenuBarContent: View {
     @ObservedObject var state: AppState
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -31,6 +32,12 @@ struct MenuBarContent: View {
             }
 
             Divider()
+
+            Button("Manage Profiles…") {
+                openWindow(id: "manage-profiles")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .keyboardShortcut(",")
 
             Button("Quit GCP Switcher") {
                 NSApp.terminate(nil)

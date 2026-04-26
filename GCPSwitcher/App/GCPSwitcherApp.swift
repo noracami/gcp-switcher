@@ -17,5 +17,10 @@ struct GCPSwitcherApp: App {
             MenuBarLabel(state: state)
         }
         .menuBarExtraStyle(.window)
+
+        Window("Manage Profiles", id: "manage-profiles") {
+            ManageProfilesView(state: state)
+        }
+        .windowResizability(.contentMinSize)
     }
 }
