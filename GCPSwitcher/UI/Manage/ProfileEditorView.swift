@@ -43,12 +43,11 @@ struct ProfileEditorView: View {
                 }
 
                 Section("gcloud") {
-                    TextField("Configuration", text: $profile.gcloud.configuration)
-                    if !availableConfigurations.isEmpty {
-                        Text("Available: \(availableConfigurations.joined(separator: ", "))")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+                    pickableField(
+                        label: "Configuration",
+                        text: $profile.gcloud.configuration,
+                        options: availableConfigurations
+                    )
                     TextField("Project (optional)", text: $profile.gcloud.project.orEmpty)
                     TextField("Region (optional)", text: $profile.gcloud.region.orEmpty)
                     TextField("Zone (optional)", text: $profile.gcloud.zone.orEmpty)
@@ -57,12 +56,11 @@ struct ProfileEditorView: View {
                 Section("Kubernetes") {
                     Toggle("Set kubectl context on switch", isOn: $hasKubernetes)
                     if hasKubernetes {
-                        TextField("Context", text: kubeContextBinding)
-                        if !availableContexts.isEmpty {
-                            Text("Available: \(availableContexts.joined(separator: ", "))")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
+                        pickableField(
+                            label: "Context",
+                            text: kubeContextBinding,
+                            options: availableContexts
+                        )
                     } else {
                         Text("kubectl context will be unset on switch.")
                             .font(.caption)
@@ -109,6 +107,33 @@ struct ProfileEditorView: View {
                 profile.kubernetes?.context = newValue
             }
         )
+    }
+
+    @ViewBuilder
+    private func pickableField(
+        label: String,
+        text: Binding<String>,
+        options: [String]
+    ) -> some View {
+        HStack(spacing: 6) {
+            TextField(label, text: text)
+            Menu {
+                if options.isEmpty {
+                    Text("No options available")
+                } else {
+                    ForEach(options, id: \.self) { option in
+                        Button(option) { text.wrappedValue = option }
+                    }
+                }
+            } label: {
+                Image(systemName: "list.bullet")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .disabled(options.isEmpty)
+            .help(options.isEmpty ? "No options available" : "Pick from existing")
+        }
     }
 }
 

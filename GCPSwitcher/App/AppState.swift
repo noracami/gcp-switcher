@@ -6,7 +6,9 @@ final class AppState: ObservableObject {
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var profileLoadError: Error?
     @Published private(set) var switchError: SwitchError?
-    @Published private(set) var isSwitching: Bool = false
+    @Published private(set) var switchingProfileID: Profile.ID?
+
+    var isSwitching: Bool { switchingProfileID != nil }
 
     let currentContext: CurrentContext
     let profileStore: ProfileStore
@@ -59,11 +61,11 @@ final class AppState: ObservableObject {
     }
 
     func performSwitch(to profile: Profile) async {
-        guard !isSwitching else { return }
-        isSwitching = true
+        guard switchingProfileID == nil else { return }
+        switchingProfileID = profile.id
         switchError = nil
         defer {
-            isSwitching = false
+            switchingProfileID = nil
             currentContext.refresh()
         }
 
@@ -84,5 +86,38 @@ final class AppState: ObservableObject {
         try profileStore.save(profiles)
         self.profiles = profiles
         currentContext.setProfiles(profiles)
+    }
+
+    func importFromGcloud() async throws -> Int {
+        let configs = try await gcloud.listConfigurations()
+        let now = Date()
+        let palette: [(String, String)] = [
+            ("🔵", "blue"),
+            ("🟢", "green"),
+            ("🟡", "yellow"),
+            ("🟠", "orange"),
+            ("🔴", "red"),
+            ("🟣", "purple")
+        ]
+        let imported = configs.enumerated().map { index, config -> Profile in
+            let (emoji, color) = palette[index % palette.count]
+            return Profile(
+                id: UUID().uuidString,
+                name: config.name.prefix(1).uppercased() + config.name.dropFirst(),
+                color: color,
+                emoji: emoji,
+                gcloud: GcloudSettings(
+                    configuration: config.name,
+                    project: config.project,
+                    region: config.region,
+                    zone: config.zone
+                ),
+                kubernetes: nil,
+                createdAt: now,
+                updatedAt: now
+            )
+        }
+        try saveProfiles(profiles + imported)
+        return imported.count
     }
 }

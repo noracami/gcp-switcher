@@ -7,6 +7,7 @@ struct MenuBarContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             currentSection
+                .animation(.default, value: state.switchingProfileID)
 
             if let error = state.currentContext.error {
                 Text(errorMessage(for: error))
@@ -95,7 +96,10 @@ struct MenuBarContent: View {
                 HStack {
                     Text("\(profile.emoji) \(profile.name)")
                     Spacer()
-                    if state.currentContext.snapshot.activeProfile?.id == profile.id {
+                    if state.switchingProfileID == profile.id {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else if state.currentContext.snapshot.activeProfile?.id == profile.id {
                         Image(systemName: "checkmark")
                             .font(.caption)
                             .foregroundStyle(.secondary)

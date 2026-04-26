@@ -114,16 +114,15 @@ struct ManageProfilesView: View {
                 onSave: save,
                 onCancel: cancel
             )
+        } else if state.profiles.isEmpty {
+            EmptyStateView(state: state, onAddEmpty: startNew)
         } else {
             VStack(spacing: 12) {
                 Image(systemName: "person.crop.rectangle")
                     .font(.system(size: 48))
                     .foregroundStyle(.secondary)
-                Text(state.profiles.isEmpty ? "No profiles yet" : "Select a profile or add a new one")
+                Text("Select a profile or add a new one")
                     .foregroundStyle(.secondary)
-                if state.profiles.isEmpty {
-                    Button("Add profile") { startNew() }
-                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
