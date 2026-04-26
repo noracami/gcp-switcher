@@ -1,16 +1,25 @@
 import SwiftUI
 
 struct MenuBarContent: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("CURRENT")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    @ObservedObject var state: AppState
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("🔴 demo")
-                    .font(.headline)
-                Text("scaffold — no profile data yet")
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            currentSection
+
+            if let error = state.currentContext.error {
+                Text(errorMessage(for: error))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .lineLimit(3)
+            }
+
+            if !state.profiles.isEmpty {
+                Divider()
+                profileListSection
+            } else {
+                Divider()
+                Text("No profiles configured yet.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -23,10 +32,79 @@ struct MenuBarContent: View {
             .keyboardShortcut("q")
         }
         .padding(14)
-        .frame(width: 300, alignment: .leading)
+        .frame(width: 320, alignment: .leading)
+        .onAppear {
+            state.currentContext.refresh()
+        }
     }
-}
 
-#Preview {
-    MenuBarContent()
+    @ViewBuilder
+    private var currentSection: some View {
+        Text("CURRENT")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        let snapshot = state.currentContext.snapshot
+        if let profile = snapshot.activeProfile {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(profile.emoji) \(profile.name)")
+                    .font(.headline)
+                if let project = profile.gcloud.project {
+                    Text(project)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(snapshot.gcloudConfig == nil ? "—" : "Unmatched")
+                    .font(.headline)
+                Text("gcloud: \(snapshot.gcloudConfig ?? "(none)")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("kube: \(snapshot.kubeContext ?? "(none)")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var profileListSection: some View {
+        Text("PROFILES")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        ForEach(state.profiles) { profile in
+            Button {
+                // wired in step 7 (SwitchOrchestrator)
+            } label: {
+                HStack {
+                    Text("\(profile.emoji) \(profile.name)")
+                    Spacer()
+                    if state.currentContext.snapshot.activeProfile?.id == profile.id {
+                        Image(systemName: "checkmark")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func errorMessage(for error: Error) -> String {
+        if let serviceError = error as? ServiceError {
+            switch serviceError {
+            case .binaryNotFound(let name):
+                return "\(name) not found on PATH"
+            case .commandFailed(let stderr, _):
+                return stderr.split(separator: "\n").first.map(String.init) ?? "Command failed"
+            case .parseFailed:
+                return "Failed to parse command output"
+            }
+        }
+        return error.localizedDescription
+    }
 }

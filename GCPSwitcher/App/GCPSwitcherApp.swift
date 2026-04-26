@@ -2,11 +2,19 @@ import SwiftUI
 
 @main
 struct GCPSwitcherApp: App {
+    @StateObject private var state: AppState
+
+    init() {
+        let state = AppState()
+        state.bootstrap()
+        _state = StateObject(wrappedValue: state)
+    }
+
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContent()
+            MenuBarContent(state: state)
         } label: {
-            Text("🔴 demo")
+            MenuBarLabel(state: state)
         }
         .menuBarExtraStyle(.window)
     }

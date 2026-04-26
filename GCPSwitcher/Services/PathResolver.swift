@@ -14,7 +14,9 @@ actor PathResolver {
     }
 
     func paths() async -> Paths {
-        if let cached { return cached }
+        if let cached, cached.gcloud != nil, cached.kubectl != nil {
+            return cached
+        }
         let resolved = await detect()
         cached = resolved
         return resolved
@@ -36,10 +38,10 @@ actor PathResolver {
         do {
             let result = try await runner.run(
                 "/bin/zsh",
-                args: ["-l", "-c", #"command -v "$1""#, "_", binary]
+                args: ["-l", "-i", "-c", #"command -v "$1""#, "_", binary]
             )
             let path = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard result.exitCode == 0, !path.isEmpty else { return nil }
+            guard result.exitCode == 0, path.hasPrefix("/") else { return nil }
             return URL(fileURLWithPath: path)
         } catch {
             return nil
