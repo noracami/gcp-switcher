@@ -6,8 +6,15 @@ Source-only project — not distributed as a binary. Users clone and build thems
 
 ## Status
 
-V0.1.0 scaffold. Menu bar app launches and shows a hardcoded `🔴 demo`. Real
-functionality (profile loading, gcloud / kubectl execution) not yet implemented.
+V1 feature-complete. Menu bar dropdown shows the live gcloud / kube state,
+matches against profiles, and switches via SwitchOrchestrator (preflight +
+fail-fast apply). Manage Profiles window covers list / editor / import-from-
+gcloud. Failure paths surface a SwitchErrorView with copyable recovery
+commands; missing-binary fallback is handled by PathSetupView.
+
+No automated tests yet — `GCPSwitcherTests/` not scaffolded. The runner
+already takes a `CommandRunner` protocol so SwitchOrchestrator and
+ProfileStore are unit-testable when the test target lands.
 
 ## Build & run
 
@@ -40,15 +47,15 @@ in `project.yml` under `targets.GCPSwitcher.info.properties`.
 
 ```
 GCPSwitcher/
-├── App/                  @main entry, app-level state
+├── App/                  @main entry, AppState (top-level wiring), CurrentContext
 ├── Models/               Profile, ProfileFile (Codable, no logic)
 ├── Services/             gcloud / kubectl wrappers, command runner, switch orchestration
 │   └── CommandRunner.swift  protocol — Services depend on this, never on Process directly
 ├── UI/
-│   ├── MenuBar/          dropdown content shown when clicking the menu bar item
-│   ├── Manage/           Manage Profiles window (not yet built)
-│   ├── Onboarding/       empty state, missing-binary setup (not yet built)
-│   └── Errors/           switch failure sheet with actionable guidance (not yet built)
+│   ├── MenuBar/          MenuBarLabel + MenuBarContent (dropdown)
+│   ├── Manage/           Manage Profiles window (sidebar list + editor form)
+│   ├── Onboarding/       EmptyStateView (import from gcloud), PathSetupView
+│   └── Errors/           SwitchErrorView (recovery commands, [Open in Terminal])
 ├── Logging/              file logger (not yet built)
 └── Resources/            Assets.xcassets, generated Info.plist
 ```
@@ -112,11 +119,21 @@ attempt rollback (rollback can also fail; reasoning about partial states gets
 ugly fast).
 
 ### PATH gotcha
-GUI apps on macOS do **not** inherit the user's shell PATH. The app must
-resolve `gcloud` and `kubectl` paths once at launch by spawning a login shell
-(`/bin/zsh -l -c 'which gcloud kubectl'`) and caching the absolute paths.
-Settings will offer manual override; first-launch onboarding handles the
-not-found case.
+GUI apps on macOS do **not** inherit the user's shell PATH. The app spawns
+`/bin/zsh -l -i -c 'command -v <name>'` per binary at launch and caches the
+absolute paths. Login + interactive both matter — gcloud's installer typically
+writes its PATH update into `.zshrc` (interactive), not `.zprofile` (login),
+so `-l` alone misses it. PathSetupView surfaces the not-found case with
+manual override (persisted via UserDefaults).
+
+### Process pipes vs. gcloud telemetry
+Foundation `Process` with `Pipe` for stdout/stderr looks tempting but hangs:
+gcloud forks a background telemetry / update-check process at startup that
+inherits the pipe write ends and never closes them, so `readToEnd()` and
+`waitUntilExit()` (in a background Task) wait forever. The runner writes
+stdout / stderr to per-call temp files and uses `terminationHandler` +
+`withCheckedThrowingContinuation` to return as soon as the main child exits,
+regardless of grandchild lifetimes.
 
 ### Error UX: every error has a next step
 Failure messages must include (1) what failed, (2) what state succeeded /
@@ -136,19 +153,19 @@ App Sandbox would require many entitlement exceptions and is mainly there for
 Mac App Store distribution — which we're not doing. Hardened Runtime stays
 on; sandbox is off.
 
-## V1 scope (what to build in order)
+## V1 scope (what was built, in order)
 
 1. ✅ scaffold: menu bar app launches with hardcoded label
-2. `ProfileStore`: load / save `~/.config/gcp-switcher/profiles.json`, atomic writes, missing file = empty list
-3. `PathResolver` + `CommandRunner` real implementation (login shell PATH, absolute paths)
-4. `GcloudService` + `KubectlService`: read current state, list available configurations / contexts
-5. `CurrentContext` observable: derives active profile by matching real state against profile mappings; updates on focus / interval
-6. Menu bar dropdown shows real `Current` block + clickable profile list
-7. `SwitchOrchestrator`: preflight + apply; wire to dropdown clicks
-8. `SwitchErrorSheet`: actionable error UI
-9. Manage Profiles window: list + editor form with all fields
-10. `EmptyStateView`: first-launch flow that imports existing gcloud configurations
-11. `PathSetupView`: shown when binary detection fails
+2. ✅ `ProfileStore`: load / save `~/.config/gcp-switcher/profiles.json`, atomic writes, missing file = empty list
+3. ✅ `PathResolver` + `RealCommandRunner` (login + interactive shell PATH, absolute paths, UserDefaults-backed override)
+4. ✅ `GcloudService` + `KubectlService`: read current state, list available configurations / contexts
+5. ✅ `CurrentContext` observable: derives active profile by matching real state against profile mappings; manual + interval refresh
+6. ✅ Menu bar dropdown shows real `Current` block + clickable profile list
+7. ✅ `SwitchOrchestrator`: preflight + apply; wired to dropdown clicks; per-row spinner during switch
+8. ✅ `SwitchErrorView`: actionable error UI with [Copy] / [Open in Terminal] (via AppleScript)
+9. ✅ Manage Profiles window: sidebar list + editor with all Profile fields, picker + free-text combo for gcloud config / kube context
+10. ✅ `EmptyStateView`: one-click import from existing gcloud configurations
+11. ✅ `PathSetupView`: surfaced when gcloud / kubectl detection fails, with install-command + Browse + Recheck
 
 ## Out of scope for V1
 
@@ -164,10 +181,17 @@ on; sandbox is off.
 
 ## Conventions
 
-- No external Swift package dependencies. SwiftUI + Foundation + Combine only.
+- No external Swift package dependencies. SwiftUI + Foundation + Combine + AppKit only.
 - New files: drop into the right folder, run `xcodegen generate`. No need to
   click "Add to project" in Xcode.
 - Commits: small and reviewable; the V1 list above is roughly the commit
   cadence.
 - Tests live in `GCPSwitcherTests/` (not yet scaffolded). `SwitchOrchestrator`
   and `ProfileStore` are the primary test targets — both are pure logic.
+
+## AppleScript usage
+
+`SwitchErrorView` uses NSAppleScript to send `do script` to Terminal so the
+[Open in Terminal] button runs the recovery command directly. This requires
+`NSAppleEventsUsageDescription` in Info.plist (configured via project.yml);
+the first invocation triggers macOS's automation-permission prompt.
