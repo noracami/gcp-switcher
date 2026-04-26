@@ -15,10 +15,9 @@ struct MenuBarContent: View {
             }
 
             if let switchError = state.switchError {
-                Text(switchErrorMessage(for: switchError))
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .lineLimit(3)
+                SwitchErrorView(error: switchError) {
+                    state.dismissSwitchError()
+                }
             }
 
             if !state.profiles.isEmpty {
@@ -39,7 +38,7 @@ struct MenuBarContent: View {
             .keyboardShortcut("q")
         }
         .padding(14)
-        .frame(width: 320, alignment: .leading)
+        .frame(width: 380, alignment: .leading)
         .onAppear {
             state.currentContext.refresh()
         }
@@ -116,19 +115,4 @@ struct MenuBarContent: View {
         return error.localizedDescription
     }
 
-    private func switchErrorMessage(for error: SwitchError) -> String {
-        switch error {
-        case .binaryNotFound(let name):
-            return "\(name) not found on PATH"
-        case .gcloudConfigurationNotFound(let name, _):
-            return "gcloud configuration '\(name)' not found"
-        case .kubeContextNotFound(let name, _):
-            return "kube context '\(name)' not found"
-        case .preflightCheckFailed:
-            return "Preflight check failed"
-        case .applyFailed(let step, _, let stderr):
-            let firstLine = stderr.split(separator: "\n").first.map(String.init) ?? "?"
-            return "\(step.description): \(firstLine)"
-        }
-    }
 }

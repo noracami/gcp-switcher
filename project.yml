@@ -34,6 +34,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHumanReadableCopyright: ""
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        NSAppleEventsUsageDescription: "GCP Switcher uses AppleScript to open recovery commands in Terminal when a profile switch fails."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.noracami.gcpswitcher
