@@ -6,6 +6,10 @@ struct MenuBarContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if !state.pathStatus.isReady {
+                PathSetupView(state: state)
+            }
+
             currentSection
                 .animation(.default, value: state.switchingProfileID)
 

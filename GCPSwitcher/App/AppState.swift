@@ -7,6 +7,7 @@ final class AppState: ObservableObject {
     @Published private(set) var profileLoadError: Error?
     @Published private(set) var switchError: SwitchError?
     @Published private(set) var switchingProfileID: Profile.ID?
+    @Published private(set) var pathStatus: PathResolver.Paths = .init()
 
     var isSwitching: Bool { switchingProfileID != nil }
 
@@ -14,6 +15,7 @@ final class AppState: ObservableObject {
     let profileStore: ProfileStore
     let gcloud: GcloudService
     let kubectl: KubectlService
+    let pathResolver: PathResolver
 
     private let orchestrator: SwitchOrchestrator
     private var cancellables = Set<AnyCancellable>()
@@ -25,6 +27,7 @@ final class AppState: ObservableObject {
         let kubectl = KubectlService(runner: runner, pathResolver: pathResolver)
         self.gcloud = gcloud
         self.kubectl = kubectl
+        self.pathResolver = pathResolver
         self.profileStore = ProfileStore()
         self.currentContext = CurrentContext(gcloud: gcloud, kubectl: kubectl)
         self.orchestrator = SwitchOrchestrator(
@@ -43,8 +46,23 @@ final class AppState: ObservableObject {
 
     func bootstrap() {
         loadProfiles()
+        Task { await refreshPathStatus() }
         currentContext.refresh()
         currentContext.startAutoRefresh()
+    }
+
+    func refreshPathStatus() async {
+        pathStatus = await pathResolver.paths()
+    }
+
+    func recheckPaths() async {
+        pathStatus = await pathResolver.refresh()
+        currentContext.refresh()
+    }
+
+    func setPathOverride(gcloud: URL?, kubectl: URL?) async {
+        await pathResolver.setOverride(gcloud: gcloud, kubectl: kubectl)
+        await recheckPaths()
     }
 
     func loadProfiles() {
